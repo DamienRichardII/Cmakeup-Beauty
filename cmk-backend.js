@@ -110,10 +110,14 @@
     });
   }
 
+  function cmsRelease(){ try{ if(window.__cmkRelease) window.__cmkRelease(); }catch(e){} }
+
   function loadCms(){
-    if(!sb || !PAGE) return;
+    if(!sb || !PAGE){ cmsRelease(); return; }
     sb.from('page_content').select('block_key,block_type,content').eq('page_slug', PAGE).then(function(res){
-      if(res.error || !res.data) return;
+      if(res.error || !res.data){ cmsRelease(); return; }
+      var imgs = [];
+      try{
       res.data.forEach(function(row){
         if(row.block_key === 'sessions_list' && row.content){ try{ applySessions(JSON.parse(row.content)); }catch(e){} }
       });
@@ -129,13 +133,21 @@
           if(row.block_type === 'image'){
             if(el.tagName === 'IMG') el.setAttribute('src', row.content);
             else el.style.backgroundImage = 'url("' + row.content.replace(/"/g, '%22') + '")';
+            imgs.push(row.content);
           } else {
             el.textContent = row.content;
             if(el.hasAttribute('data-editable-nl')) el.style.whiteSpace = 'pre-line';
           }
         });
       });
-    });
+      }catch(e){}
+      // On attend que les photos modifiées soient chargées avant de les afficher (évite tout clignotement)
+      if(!imgs.length){ cmsRelease(); return; }
+      var left = imgs.length, fin = false;
+      function one(){ left--; if(left <= 0 && !fin){ fin = true; cmsRelease(); } }
+      setTimeout(function(){ if(!fin){ fin = true; cmsRelease(); } }, 1500);
+      imgs.forEach(function(u){ var im = new Image(); im.onload = one; im.onerror = one; im.src = u; });
+    }, function(){ cmsRelease(); });
   }
 
   /* ================= Calendly ================= */
